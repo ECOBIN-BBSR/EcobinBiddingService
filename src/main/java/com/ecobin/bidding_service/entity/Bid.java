@@ -48,12 +48,6 @@ public class Bid {
     @Column(nullable = false, length = 20)
     private BidStatus status;
 
-    @Column(name = "bid_date_time", nullable = false)
-    private LocalDateTime bidDateTime;
-
-    @Column(name = "updated_price_time")
-    private LocalDateTime updatedPriceTime;
-
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -65,7 +59,6 @@ public class Bid {
 
         LocalDateTime now = LocalDateTime.now();
 
-        this.bidDateTime = now;
         this.createdAt = now;
         this.updatedAt = now;
 
@@ -79,4 +72,8 @@ public class Bid {
 
         this.updatedAt = LocalDateTime.now();
     }
+
+    @Builder.Default
+    @Column(name = "pre_book", nullable = false)
+    private Boolean preBook = false;
 }

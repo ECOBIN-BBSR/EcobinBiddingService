@@ -9,8 +9,6 @@ import com.ecobin.bidding_service.repository.BidRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +26,24 @@ public class BidServiceImpl implements BidService {
     @Override
     public BidResponse placeBid(BidRequest request) {
 
+        // Find the highest existing bid for this product
+        var highestBid = bidRepository
+                .findTopByProductIdOrderByBidPriceDesc(request.productId());
+
+        // Validate the new bid
+        if (highestBid.isPresent()) {
+
+            if (request.bidPrice().compareTo(
+                    highestBid.get().getBidPrice()) <= 0) {
+
+                throw new IllegalArgumentException(
+                        "Bid price must be greater than the current highest bid of "
+                                + highestBid.get().getBidPrice()
+                );
+            }
+        }
+
+        // Create new bid
         Bid bid = Bid.builder()
                 .productId(request.productId())
                 .collectorId(request.collectorId())
@@ -35,6 +51,7 @@ public class BidServiceImpl implements BidService {
                 .status(BidStatus.PENDING)
                 .build();
 
+        // Save bid
         Bid savedBid = bidRepository.save(bid);
 
         return mapToResponse(savedBid);
@@ -42,33 +59,21 @@ public class BidServiceImpl implements BidService {
 
     // 2. Update an existing pending bid (TO BE IMPLEMENTED IN FUTURE)
     @Override
-    public BidResponse updateBid(
+    public BidResponse updateBidStatus(
             UUID bidId,
-            int collectorId,
-            BigDecimal newPrice
+            BidStatus newStatus
     ) {
 
         Bid bid = bidRepository.findById(bidId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Bid not found"));
 
-        if (bid.getCollectorId() != (collectorId)) {
-            throw new IllegalArgumentException(
-                    "You are not authorized to update this bid");
-        }
-
         if (bid.getStatus() != BidStatus.PENDING) {
             throw new IllegalStateException(
                     "Only pending bids can be updated");
         }
 
-        if (newPrice == null || newPrice.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "Bid price must be greater than zero");
-        }
-
-        bid.setBidPrice(newPrice);
-        bid.setUpdatedPriceTime(LocalDateTime.now());
+        bid.setStatus(newStatus);
 
         Bid updatedBid = bidRepository.save(bid);
 
@@ -113,15 +118,14 @@ public class BidServiceImpl implements BidService {
     private BidResponse mapToResponse(Bid bid) {
 
         return new BidResponse(
-                bid.getId(),
-                bid.getProductId(),
-                bid.getCollectorId(),
-                bid.getBidPrice(),
-                bid.getStatus(),
-                bid.getBidDateTime(),
-                bid.getUpdatedPriceTime(),
-                bid.getCreatedAt(),
-                bid.getUpdatedAt()
-        );
+                        bid.getId(),
+                        bid.getProductId(),
+                        bid.getCollectorId(),
+                        bid.getBidPrice(),
+                        bid.getStatus(),
+                        bid.getPreBook(),
+                        bid.getCreatedAt(),
+                        bid.getUpdatedAt()
+                );
     }
 }

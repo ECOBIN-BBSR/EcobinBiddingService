@@ -18,9 +18,7 @@ public record BidResponse(
 
         BidStatus status,
 
-        LocalDateTime bidDateTime,
-
-        LocalDateTime updatedPriceTime,
+        Boolean preBook,
 
         LocalDateTime createdAt,
 

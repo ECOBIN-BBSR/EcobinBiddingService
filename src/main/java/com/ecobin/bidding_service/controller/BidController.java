@@ -2,6 +2,7 @@ package com.ecobin.bidding_service.controller;
 
 import com.ecobin.bidding_service.dto.BidRequest;
 import com.ecobin.bidding_service.dto.BidResponse;
+import com.ecobin.bidding_service.dto.UpdateBidStatusRequest;
 import com.ecobin.bidding_service.service.BidService;
 
 import jakarta.validation.Valid;
@@ -36,17 +37,15 @@ public class BidController {
                 .body(response);
     }
 
-    // 2. Update an existing bid
-    @PutMapping("/{bidId}")
-    public ResponseEntity<BidResponse> updateBid(
+    // 2. Update an existing bid status
+    @PutMapping("/{bidId}/status")
+    public ResponseEntity<BidResponse> updateBidStatus(
             @PathVariable UUID bidId,
-            @RequestParam int collectorId,
-            @RequestParam BigDecimal newPrice) {
-
-        BidResponse response = bidService.updateBid(
+            @RequestBody UpdateBidStatusRequest request
+    ) {
+        BidResponse response = bidService.updateBidStatus(
                 bidId,
-                collectorId,
-                newPrice
+                request.status()
         );
 
         return ResponseEntity.ok(response);

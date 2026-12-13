@@ -2,6 +2,7 @@ package com.ecobin.bidding_service.service;
 
 import com.ecobin.bidding_service.dto.BidRequest;
 import com.ecobin.bidding_service.dto.BidResponse;
+import com.ecobin.bidding_service.enums.BidStatus;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -11,7 +12,11 @@ public interface BidService {
 
     BidResponse placeBid(BidRequest request);
 
-    BidResponse updateBid(UUID bidId, int collectorId, BigDecimal newPrice);
+    // 2. Update an existing pending bid (TO BE IMPLEMENTED IN FUTURE)
+    BidResponse updateBidStatus(
+            UUID bidId,
+            BidStatus newStatus
+    );
 
     BidResponse getBidById(UUID bidId);
 
