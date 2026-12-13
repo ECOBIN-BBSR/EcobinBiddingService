@@ -114,6 +114,22 @@ public class BidServiceImpl implements BidService {
                 .toList();
     }
 
+    // 6. Get highest bid for a product
+    @Override
+    @Transactional(readOnly = true)
+    public BidResponse getHighestBidByProduct(UUID productId) {
+
+        Bid highestBid = bidRepository
+                .findTopByProductIdOrderByBidPriceDesc(productId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "No bids found for this product"
+                        )
+                );
+
+        return mapToResponse(highestBid);
+    }
+
     // Convert Entity to Response DTO
     private BidResponse mapToResponse(Bid bid) {
 

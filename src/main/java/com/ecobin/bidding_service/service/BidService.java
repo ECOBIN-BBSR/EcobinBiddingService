@@ -23,4 +23,6 @@ public interface BidService {
     List<BidResponse> getBidsByProduct(UUID productId);
 
     List<BidResponse> getBidsByCollector(int collectorId);
+
+    BidResponse getHighestBidByProduct(UUID productId);
 }

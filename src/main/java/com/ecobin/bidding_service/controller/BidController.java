@@ -80,4 +80,14 @@ public class BidController {
                 bidService.getBidsByCollector(collectorId)
         );
     }
+
+    // 6. Get highest bid for a product
+    @GetMapping("/product/{productId}/highest")
+    public ResponseEntity<BidResponse> getHighestBidByProduct(
+            @PathVariable UUID productId) {
+
+        return ResponseEntity.ok(
+                bidService.getHighestBidByProduct(productId)
+        );
+    }
 }
