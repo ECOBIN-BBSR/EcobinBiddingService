@@ -9,6 +9,8 @@ import com.ecobin.bidding_service.repository.BidRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -143,5 +145,75 @@ public class BidServiceImpl implements BidService {
                         bid.getCreatedAt(),
                         bid.getUpdatedAt()
                 );
+    }
+
+    @Override
+    public BidResponse updateBidPrice(
+            UUID bidId,
+            int collectorId,
+            BigDecimal newBidPrice
+    ) {
+
+        // 1. Find the bid
+        Bid bid = bidRepository.findById(bidId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Bid not found")
+                );
+
+        // 2. Check ownership
+        if (bid.getCollectorId() != collectorId) {
+            throw new IllegalStateException(
+                    "You are not authorized to update this bid"
+            );
+        }
+
+        // 3. Only pending bids can be updated
+        if (bid.getStatus() != BidStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending bids can be updated"
+            );
+        }
+
+        // 4. Check the 30-minute time limit
+        LocalDateTime currentTime = LocalDateTime.now();
+
+        LocalDateTime updateDeadline = bid.getCreatedAt().plusMinutes(30);
+
+        if (currentTime.isAfter(updateDeadline)) {
+            throw new IllegalStateException(
+                    "Bid can only be updated within 30 minutes of creation"
+            );
+        }
+
+        // 5. Validate the new bid price
+        if (newBidPrice == null || newBidPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Bid price must be greater than zero"
+            );
+        }
+
+        // 6. Check the highest bid excluding this bid
+        var highestBid = bidRepository
+                .findTopByProductIdAndIdNotOrderByBidPriceDesc(
+                        bid.getProductId(),
+                        bid.getId()
+                );
+
+        if (highestBid.isPresent()
+                && newBidPrice.compareTo(highestBid.get().getBidPrice()) <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Bid price must be greater than the current highest bid of "
+                            + highestBid.get().getBidPrice()
+            );
+        }
+
+        // 7. Update only the bid price
+        bid.setBidPrice(newBidPrice);
+
+        // @PreUpdate automatically updates updatedAt
+        Bid updatedBid = bidRepository.save(bid);
+
+        return mapToResponse(updatedBid);
     }
 }

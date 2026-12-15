@@ -25,4 +25,10 @@ public interface BidService {
     List<BidResponse> getBidsByCollector(int collectorId);
 
     BidResponse getHighestBidByProduct(UUID productId);
+
+    BidResponse updateBidPrice(
+            UUID bidId,
+            int collectorId,
+            BigDecimal newBidPrice
+    );
 }

@@ -2,6 +2,7 @@ package com.ecobin.bidding_service.repository;
 
 import com.ecobin.bidding_service.entity.Bid;
 import com.ecobin.bidding_service.enums.BidStatus;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -17,4 +18,9 @@ public interface BidRepository extends JpaRepository<Bid, UUID> {
     List<Bid> findByProductIdAndStatus(UUID productId, BidStatus status);
 
     Optional<Bid> findTopByProductIdOrderByBidPriceDesc(UUID productId);
+
+    Optional<Bid> findTopByProductIdAndIdNotOrderByBidPriceDesc(
+            UUID productId,
+            UUID id
+    );
 }

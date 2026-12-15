@@ -2,6 +2,7 @@ package com.ecobin.bidding_service.controller;
 
 import com.ecobin.bidding_service.dto.BidRequest;
 import com.ecobin.bidding_service.dto.BidResponse;
+import com.ecobin.bidding_service.dto.UpdateBidRequest;
 import com.ecobin.bidding_service.dto.UpdateBidStatusRequest;
 import com.ecobin.bidding_service.service.BidService;
 
@@ -89,5 +90,21 @@ public class BidController {
         return ResponseEntity.ok(
                 bidService.getHighestBidByProduct(productId)
         );
+    }
+    // 7. Update bid price within 30 minutes
+    @PutMapping("/{bidId}/price")
+    public ResponseEntity<BidResponse> updateBidPrice(
+            @PathVariable UUID bidId,
+            @RequestParam int collectorId,
+            @Valid @RequestBody UpdateBidRequest request
+    ) {
+
+        BidResponse response = bidService.updateBidPrice(
+                bidId,
+                collectorId,
+                request.bidPrice()
+        );
+
+        return ResponseEntity.ok(response);
     }
 }
