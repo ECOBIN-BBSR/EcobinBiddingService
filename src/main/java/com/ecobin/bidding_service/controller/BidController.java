@@ -44,12 +44,9 @@ public class BidController {
             @PathVariable UUID bidId,
             @RequestBody UpdateBidStatusRequest request
     ) {
-        BidResponse response = bidService.updateBidStatus(
-                bidId,
-                request.status()
+        return ResponseEntity.ok(
+                bidService.updateBidStatus(bidId, request)
         );
-
-        return ResponseEntity.ok(response);
     }
 
     // 3. Get a bid by ID

@@ -23,4 +23,9 @@ public interface BidRepository extends JpaRepository<Bid, UUID> {
             UUID productId,
             UUID id
     );
+
+    List<Bid> findByProductIdAndIdNot(
+            UUID productId,
+            UUID bidId
+    );
 }
