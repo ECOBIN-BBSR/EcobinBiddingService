@@ -1,11 +1,13 @@
 package com.ecobin.bidding_service.service;
 
-import com.ecobin.bidding_service.dto.BidRequest;
-import com.ecobin.bidding_service.dto.BidResponse;
+import com.ecobin.bidding_service.client.PaymentClient;
+import com.ecobin.bidding_service.dto.*;
 import com.ecobin.bidding_service.entity.Bid;
 import com.ecobin.bidding_service.enums.BidStatus;
 import com.ecobin.bidding_service.repository.BidRepository;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,33 +21,47 @@ import java.util.UUID;
 public class BidServiceImpl implements BidService {
 
     private final BidRepository bidRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final PaymentClient paymentClient;
+    private final HttpServletRequest httpServletRequest;
 
-    public BidServiceImpl(BidRepository bidRepository) {
+    public BidServiceImpl(
+            BidRepository bidRepository,
+            ApplicationEventPublisher eventPublisher,
+            PaymentClient paymentClient,
+            HttpServletRequest httpServletRequest
+    ) {
         this.bidRepository = bidRepository;
+        this.eventPublisher = eventPublisher;
+        this.paymentClient = paymentClient;
+        this.httpServletRequest = httpServletRequest;
+
     }
 
     // 1. Place a new bid
     @Override
     public BidResponse placeBid(BidRequest request) {
 
-        // Find the highest existing bid for this product
+        // Find highest existing bid
         var highestBid = bidRepository
-                .findTopByProductIdOrderByBidPriceDesc(request.productId());
+                .findTopByProductIdOrderByBidPriceDesc(
+                        request.productId()
+                );
 
-        // Validate the new bid
+        // Validate bid price
         if (highestBid.isPresent()) {
 
             if (request.bidPrice().compareTo(
                     highestBid.get().getBidPrice()) <= 0) {
 
                 throw new IllegalArgumentException(
-                        "Bid price must be greater than the current highest bid of "
+                        "Bid price must be greater than current highest bid of "
                                 + highestBid.get().getBidPrice()
                 );
             }
         }
 
-        // Create new bid
+        // Create bid
         Bid bid = Bid.builder()
                 .productId(request.productId())
                 .collectorId(request.collectorId())
@@ -56,23 +72,96 @@ public class BidServiceImpl implements BidService {
         // Save bid
         Bid savedBid = bidRepository.save(bid);
 
+        // Publish email notification event
+        eventPublisher.publishEvent(
+                new NewBidPlacedEvent(
+                        savedBid.getProductId(),
+                        savedBid.getBidPrice(),
+                        savedBid.getCreatedAt(),
+                        request.recipientEmail()
+                )
+        );
+
         return mapToResponse(savedBid);
     }
 
     // 2. Update an existing pending bid (TO BE IMPLEMENTED IN FUTURE)
     @Override
+    @Transactional
     public BidResponse updateBidStatus(
             UUID bidId,
-            BidStatus newStatus
+            UpdateBidStatusRequest request
     ) {
 
         Bid bid = bidRepository.findById(bidId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Bid not found"));
+                        new IllegalArgumentException("Bid not found")
+                );
 
         if (bid.getStatus() != BidStatus.PENDING) {
             throw new IllegalStateException(
-                    "Only pending bids can be updated");
+                    "Only pending bids can be updated"
+            );
+        }
+
+        BidStatus newStatus = request.status();
+
+        if (newStatus != BidStatus.ACCEPTED &&
+                newStatus != BidStatus.REJECTED) {
+            throw new IllegalArgumentException("Invalid bid status");
+        }
+
+        // If seller accepts a bid
+        if (newStatus == BidStatus.ACCEPTED) {
+
+            if (request.sellerId() == null ||
+                    request.collectorId() == null) {
+                throw new IllegalArgumentException(
+                        "Seller ID and Collector ID are required"
+                );
+            }
+
+            // Verify collector belongs to this bid
+            if (bid.getCollectorId() != (request.collectorId())) {
+                throw new IllegalArgumentException(
+                        "Collector ID does not match the bid"
+                );
+            }
+
+            // Extract JWT
+            String authorizationHeader =
+                    httpServletRequest.getHeader("Authorization");
+
+            if (authorizationHeader == null ||
+                    !authorizationHeader.startsWith("Bearer ")) {
+                throw new IllegalStateException("JWT token missing");
+            }
+
+            String jwt = authorizationHeader.substring(7);
+
+            // Create payment
+            PaymentRequest paymentRequest = new PaymentRequest(
+                    bid.getId(),
+                    request.sellerId(),
+                    request.collectorId()
+            );
+
+            paymentClient.createPayment(paymentRequest, jwt);
+
+            // Reject other pending bids
+            List<Bid> otherBids =
+                    bidRepository.findByProductIdAndIdNot(
+                            bid.getProductId(),
+                            bid.getId()
+                    );
+
+            for (Bid otherBid : otherBids) {
+                if (otherBid.getStatus() == BidStatus.PENDING) {
+                    otherBid.setStatus(BidStatus.REJECTED);
+                }
+            }
+
+            bidRepository.saveAll(otherBids);
         }
 
         bid.setStatus(newStatus);
