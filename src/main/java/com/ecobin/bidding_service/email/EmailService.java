@@ -208,7 +208,7 @@ public class EmailService {
         MimeMessageHelper helper =
                 new MimeMessageHelper(message, true, "UTF-8");
 
-        helper.setFrom("ecobin.team@gmail.com");
+        helper.setFrom("ecobin.admin@gmail.com");
         helper.setTo(recipientEmail);
         helper.setSubject(subject);
         helper.setText(htmlBody, true);
